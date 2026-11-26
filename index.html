@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fenster-Angebotsgenerator</title>
+<style>
+:root{
+  --bg:#f3f4f6; --panel:#ffffff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+  --accent:#b45309; --accent-2:#92400e; --on:#16a34a; --off:#9ca3af; --sel:#2563eb;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:#3b2a1a;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650}
+header .sub{opacity:.75;font-size:13px}
+.app{display:grid;grid-template-columns:360px 1fr;height:calc(100vh - 48px)}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px 14px 40px}
+main{overflow:auto;padding:16px}
+section{border-bottom:1px solid var(--line);padding:10px 0 14px}
+section h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 8px}
+label{display:block;font-size:13px;margin:6px 0 3px;color:#374151}
+input[type=text],input[type=number],textarea,select{width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font:inherit;background:#fff;color:inherit}
+textarea{resize:vertical;min-height:70px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border-radius:6px;border:1px solid #d1d5db;background:#fff;color:inherit;font:inherit;cursor:pointer}
+button:hover,.btn:hover{background:#f9fafb}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{background:var(--accent-2)}
+button.active{outline:2px solid var(--sel);outline-offset:1px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > *{flex:1}
+.small{font-size:12px;color:var(--muted)}
+.drop{border:2px dashed #d1d5db;border-radius:8px;padding:14px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop.hover{border-color:var(--accent);color:var(--accent)}
+.logo-prev{max-width:100%;max-height:70px;display:block;margin:6px 0;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/12px 12px}
+.list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.list .it{display:flex;gap:6px;align-items:center;padding:3px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;font-size:13px}
+.list .it:last-child{border-bottom:0}
+.list .it .ctx{color:var(--muted);font-size:11px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.list .it .nv{font-weight:600}
+.rep{display:grid;grid-template-columns:1fr 1fr 28px;gap:4px;margin-bottom:4px}
+.rep button{padding:2px}
+.pages{display:flex;flex-direction:column;align-items:center;gap:18px}
+.page{position:relative;box-shadow:0 2px 10px rgba(0,0,0,.15);background:#fff}
+.page canvas{display:block;width:100%;height:100%}
+.ov{position:absolute;inset:0}
+.ov.draw{cursor:crosshair}
+.m{position:absolute;border:1.5px solid var(--on);background:rgba(22,163,74,.10);cursor:pointer;border-radius:2px}
+.m.off{border-color:var(--off);border-style:dashed;background:rgba(156,163,175,.08)}
+.m.rep{border-color:#7c3aed;background:rgba(124,58,237,.08)}
+.ov.draw .m{pointer-events:none}
+.ov.hide-m .m{display:none}
+.bx{position:absolute;border:1.5px dashed var(--sel);cursor:move}
+.bx.sel{border-style:solid;box-shadow:0 0 0 2px rgba(37,99,235,.25)}
+.bx .tag{position:absolute;left:-1px;top:-18px;font-size:11px;background:var(--sel);color:#fff;padding:1px 5px;border-radius:3px 3px 0 0;white-space:nowrap}
+.bx .h{position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;background:var(--sel);border-radius:2px;cursor:nwse-resize}
+.ov.draw .bx{pointer-events:none}
+.ghost{position:absolute;border:1.5px dashed var(--sel);background:rgba(37,99,235,.08)}
+.empty{color:var(--muted);text-align:center;margin-top:12vh}
+.empty b{color:var(--text)}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:0 0 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-block;padding:1px 6px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:12px}
+.hint{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:8px;font-size:12px;color:#78350f;margin-top:8px}
+.status{font-size:13px;color:var(--muted)}
+@media (max-width:860px){.app{grid-template-columns:1fr;height:auto}aside{border-right:0}main{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fenster-Angebotsgenerator</h1>
+  <span class="sub">Lieferantenangebot → eigenes Angebot mit Logo, Aufschlag und Kunde</span>
+</header>
+<div class="app">
+<aside>
+  <section>
+    <h2>1. Lieferantenangebot (PDF)</h2>
+    <div class="drop" id="drop">PDF hierher ziehen oder <u>klicken</u></div>
+    <input type="file" id="pdfIn" accept="application/pdf" hidden>
+    <div class="small" id="pdfName" style="margin-top:6px"></div>
+  </section>
+
+  <section>
+    <h2>2. Aufschlag</h2>
+    <div class="row">
+      <div><label for="pct">Aufschlag in %</label><input type="number" id="pct" value="25" step="0.5"></div>
+      <div><label for="fmt">Zahlenformat</label>
+        <select id="fmt"><option value="de">1.234,56</option><option value="en">1,234.56</option></select></div>
+    </div>
+    <p class="small">Alle markierten Beträge (Einzelpreise, Gesamtpreise, Netto, MwSt., Brutto) werden um denselben Prozentsatz erhöht – dadurch stimmen Summen und MwSt. automatisch wieder. Grün = wird erhöht, grau gestrichelt = bleibt. Mit einem Klick auf den Betrag im Vorschaubild umschalten.</p>
+    <div class="row" style="margin:6px 0"><span class="status" id="mStat">–</span>
+      <button id="allOn" style="flex:0">alle an</button><button id="allOff" style="flex:0">alle aus</button></div>
+    <div class="list" id="mList"></div>
+  </section>
+
+  <section>
+    <h2>3. Kunde</h2>
+    <label for="cust">Kundenadresse (für Kunden-Feld)</label>
+    <textarea id="cust" placeholder="Familie Schmitz&#10;Hauptstraße 12&#10;4780 St. Vith"></textarea>
+    <label>Text ersetzen (z. B. Kommission, Name des Lieferanten)</label>
+    <div id="reps"></div>
+    <button id="addRep">+ Ersetzung</button>
+  </section>
+
+  <section>
+    <h2>4. Firmenlogo & Felder</h2>
+    <input type="file" id="logoIn" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+    <div class="row"><button id="logoBtn">Logo wählen…</button><button id="logoDel" style="flex:0">✕</button></div>
+    <img id="logoPrev" class="logo-prev" alt="" hidden>
+    <p class="small">Feld hinzufügen, dann im Vorschaubild ein Rechteck aufziehen. Felder lassen sich verschieben (ziehen) und in der Größe ändern (Ecke unten rechts).</p>
+    <div class="row">
+      <button data-tool="logo">+ Logo</button>
+      <button data-tool="customer">+ Kunde</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button data-tool="text">+ Freitext</button>
+      <button data-tool="cover">+ Abdecken</button>
+    </div>
+    <div id="boxProps" style="margin-top:10px"></div>
+  </section>
+
+  <section>
+    <h2>5. Vorlage je Lieferant</h2>
+    <p class="small">Speichert Felder, Ersetzungen und Aufschlag. Beim nächsten Angebot desselben Lieferanten einfach laden.</p>
+    <div class="row"><select id="tplSel"></select><button id="tplLoad" style="flex:0">Laden</button></div>
+    <div class="row" style="margin-top:6px"><input type="text" id="tplName" placeholder="Name, z. B. Muster Profil"><button id="tplSave" style="flex:0">Speichern</button></div>
+    <div class="row" style="margin-top:6px"><button id="tplDel">Löschen</button><button id="tplExp">Export</button><button id="tplImp">Import</button></div>
+    <input type="file" id="tplIn" accept="application/json" hidden>
+  </section>
+
+  <section style="border:0">
+    <h2>6. Fertig</h2>
+    <label for="outName">Dateiname</label>
+    <input type="text" id="outName" placeholder="Angebot.pdf">
+    <div style="margin-top:10px"><button class="primary" id="exportBtn" style="width:100%" disabled>PDF erstellen & herunterladen</button></div>
+    <div class="status" id="expStat" style="margin-top:6px"></div>
+    <div class="hint">Das neue PDF wird als hochauflösendes Bild je Seite gespeichert. So kann der Kunde die Einkaufspreise des Lieferanten nicht durch Markieren oder Kopieren des Textes herausfinden.</div>
+  </section>
+</aside>
+
+<main>
+  <div class="toolbar" id="toolbar" hidden>
+    <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="showM" checked> Markierungen zeigen</label>
+    <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="showAfter" checked> Ergebnis zeigen (sonst Original)</label>
+    <span class="status" id="toolHint"></span>
+  </div>
+  <div class="pages" id="pages"><div class="empty"><b>Lieferantenangebot als PDF laden</b><br>links oben – oder einfach ins Fenster ziehen.<br><br>Alles läuft lokal in diesem Browser, es wird nichts hochgeladen.</div></div>
+</main>
+</div>
+
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf.worker.min.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
+<script>
+'use strict';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+
+/* ---------------- Speicher (robust) ---------------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+};
+
+/* ---------------- Zustand ---------------- */
+const S = {
+  pdf:null, fileName:'', pages:[],          // pages: {page, vp, w, h, items, base(canvas), baseScale, el, cv, ov}
+  matches:[],                               // {id,page,kind:'price'|'rep',x,y,w,h,base,size,bold,color,bg,str,value,sep,enabled,repl,ctx}
+  boxes:[],                                 // {id,page,type,x,y,w,h,text,size,align,bold}
+  reps: store.get('fag.reps', [{find:'',repl:''}]),
+  logo: store.get('fag.logo', null),
+  logoImg:null,
+  tool:null, selBox:null, nextId:1
+};
+const $ = s => document.querySelector(s);
+const PREVIEW_MAX_W = 900;
+
+/* ---------------- Zahlen ---------------- */
+function numRegex(fmt){
+  // Beträge mit genau zwei Nachkommastellen
+  return fmt === 'en'
+    ? /(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?![\d.,]?\d)/g
+    : /(?<![\d.,])(\d{1,3}(?:(?:\.|[   ])\d{3})+|\d+),(\d{2})(?![\d.,]?\d)/g;
+}
+function parseAmount(intPart, dec){ return parseFloat(intPart.replace(/[^\d]/g,'') + '.' + dec); }
+function formatAmount(v, sep, fmt){
+  const neg = v < 0; v = Math.abs(v);
+  const fixed = v.toFixed(2); let [i, d] = fixed.split('.');
+  if (sep) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+  return (neg?'-':'') + i + (fmt==='en' ? '.' : ',') + d;
+}
+const UNIT_AFTER = /^\s*(%|mm\b|cm\b|m\b|m²|m2\b|m³|lfm|lm\b|kg\b|stk|st\.|stück|w\/|°|h\b|std)/i;
+const factor = () => 1 + (parseFloat($('#pct').value.replace(',','.')) || 0) / 100;
+
+/* ---------------- PDF laden ---------------- */
+async function loadPdf(file){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  S.fileName = file.name;
+  $('#pdfName').textContent = file.name;
+  const opts = { data: buf };
+  if (location.protocol.startsWith('http')) opts.standardFontDataUrl = 'vendor/standard_fonts/';
+  S.pdf = await pdfjsLib.getDocument(opts).promise;
+  S.pages = []; S.matches = []; S.selBox = null;
+  S.boxes = S.boxes.filter(b => b.page < S.pdf.numPages);  // Felder einer geladenen Vorlage behalten
+  const wrap = $('#pages'); wrap.innerHTML = '';
+  for (let i = 0; i < S.pdf.numPages; i++){
+    const page = await S.pdf.getPage(i + 1);
+    const vp = page.getViewport({ scale: 1 });
+    const scale = Math.min(PREVIEW_MAX_W, vp.width * 1.6) / vp.width * (window.devicePixelRatio || 1);
+    const base = await renderBase(page, scale);
+    const items = await readItems(page, vp, base, scale);
+    const el = document.createElement('div'); el.className = 'page';
+    const dispW = Math.min(PREVIEW_MAX_W, vp.width * 1.6);
+    el.style.width = dispW + 'px'; el.style.maxWidth = '100%'; el.style.aspectRatio = vp.width + ' / ' + vp.height;
+    const cv = document.createElement('canvas'); cv.width = base.width; cv.height = base.height;
+    const ov = document.createElement('div'); ov.className = 'ov';
+    el.append(cv, ov); wrap.append(el);
+    S.pages.push({ page, vp, w: vp.width, h: vp.height, items, base, baseScale: scale, el, cv, ov });
+    bindOverlay(i);
+  }
+  if (!$('#outName').value) $('#outName').value = suggestName();
+  $('#toolbar').hidden = false; $('#exportBtn').disabled = false;
+  detect();
+}
+
+async function renderBase(page, scale){
+  const vp = page.getViewport({ scale });
+  const c = document.createElement('canvas');
+  c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  return c;
+}
+
+const measureCtx = document.createElement('canvas').getContext('2d');
+function measure(str, size, bold){ measureCtx.font = (bold?'bold ':'') + size + 'px Helvetica, Arial, sans-serif'; return measureCtx.measureText(str).width; }
+
+async function readItems(page, vp, base, scale){
+  const tc = await page.getTextContent();
+  const out = [];
+  for (const it of tc.items){
+    if (!it.str || !it.str.trim()) continue;
+    const t = pdfjsLib.Util.transform(vp.transform, it.transform);
+    if (Math.abs(t[1]) > 0.01 || Math.abs(t[2]) > 0.01) continue;   // gedrehten Text ignorieren
+    const size = Math.hypot(t[2], t[3]);
+    let bold = false;
+    try { const f = page.commonObjs.get(it.fontName); bold = !!(f && (f.bold || /bold|black|heavy|semibold|demi/i.test(f.name || ''))); } catch(e){}
+    const w = it.width * vp.scale;
+    out.push({ str: it.str, x: t[4], base: t[5], size, w, bold });
+  }
+  return out;
+}
+
+/* Position eines Teilstrings innerhalb eines Textstücks abschätzen */
+function subBox(it, start, len){
+  const total = measure(it.str, it.size, it.bold) || 1;
+  const pre = measure(it.str.slice(0, start), it.size, it.bold);
+  const mid = measure(it.str.slice(start, start + len), it.size, it.bold);
+  const k = it.w / total;
+  return { x: it.x + pre * k, w: mid * k, y: it.base - it.size * 0.80, h: it.size * 1.0 };
+}
+
+/* Farben aus dem Original abtasten: Hintergrund (hellster Randpunkt), Schrift (dunkelster Punkt) */
+function sampleColors(pg, b){
+  const s = pg.baseScale, ctx = pg.base.getContext('2d', { willReadFrequently: true });
+  const X = Math.max(0, Math.floor((b.x - 2) * s)), Y = Math.max(0, Math.floor((b.y - 2) * s));
+  const W = Math.min(pg.base.width - X, Math.ceil((b.w + 4) * s)), H = Math.min(pg.base.height - Y, Math.ceil((b.h + 4) * s));
+  if (W <= 0 || H <= 0) return { bg: '#ffffff', fg: '#000000' };
+  const d = ctx.getImageData(X, Y, W, H).data;
+  let best = -1, bg = [255,255,255], worst = 1e9, fg = [0,0,0];
+  const lum = i => d[i]*0.299 + d[i+1]*0.587 + d[i+2]*0.114;
+  for (let x = 0; x < W; x++) for (const y of [0, H - 1]) { const i = (y*W + x) * 4, l = lum(i); if (l > best){ best = l; bg = [d[i],d[i+1],d[i+2]]; } }
+  for (let y = 0; y < H; y++) for (const x of [0, W - 1]) { const i = (y*W + x) * 4, l = lum(i); if (l > best){ best = l; bg = [d[i],d[i+1],d[i+2]]; } }
+  for (let i = 0; i < d.length; i += 4){ const l = lum(i); if (l < worst){ worst = l; fg = [d[i],d[i+1],d[i+2]]; } }
+  const hex = a => '#' + a.map(v => v.toString(16).padStart(2,'0')).join('');
+  return { bg: hex(bg), fg: hex(fg) };
+}
+
+/* ---------------- Erkennen ---------------- */
+function detect(){
+  if (!S.pdf) return;
+  const keep = new Map(S.matches.map(m => [m.key, m.enabled]));
+  const fmt = $('#fmt').value, re = numRegex(fmt);
+  const reps = S.reps.filter(r => r.find);
+  S.matches = [];
+  S.pages.forEach((pg, pi) => {
+    pg.items.forEach((it, ii) => {
+      const taken = [];
+      // Ersetzungen zuerst (Text)
+      for (const r of reps){
+        let idx = 0;
+        while ((idx = it.str.indexOf(r.find, idx)) !== -1){
+          const b = subBox(it, idx, r.find.length);
+          const key = `r${pi}:${ii}:${idx}:${r.find}`;
+          S.matches.push({ key, id: S.nextId++, page: pi, kind: 'rep', ...b, base: it.base, size: it.size, bold: it.bold,
+            str: r.find, repl: r.repl, enabled: keep.has(key) ? keep.get(key) : true, ...sampleColors(pg, b), ctx: it.str, align: 'left' });
+          taken.push([idx, idx + r.find.length]); idx += r.find.length;
+        }
+      }
+      re.lastIndex = 0; let m;
+      while ((m = re.exec(it.str))){
+        const a = m.index, z = a + m[0].length;
+        if (taken.some(([s, e]) => a < e && z > s)) continue;
+        const b = subBox(it, a, m[0].length);
+        const after = it.str.slice(z);
+        const nextItem = pg.items[ii + 1];
+        const unit = UNIT_AFTER.test(after) || (!after.trim() && nextItem && Math.abs(nextItem.base - it.base) < 1 && UNIT_AFTER.test(nextItem.str));
+        const sepM = m[1].match(/[.,   ]/);
+        const key = `p${pi}:${ii}:${a}`;
+        S.matches.push({ key, id: S.nextId++, page: pi, kind: 'price', ...b, base: it.base, size: it.size, bold: it.bold,
+          str: m[0], value: parseAmount(m[1], m[2]), sep: sepM ? sepM[0] : (fmt==='en' ? ',' : '.'),
+          enabled: keep.has(key) ? keep.get(key) : !unit, ...sampleColors(pg, b), ctx: it.str, align: 'right' });
+      }
+    });
+  });
+  renderList(); refreshAll();
+}
+
+const r2 = v => Math.round(v * 100) / 100;
+const near = (a, b, tol = 0.011) => Math.abs(a - b) <= tol;
+/* Neue Werte berechnen – und dafür sorgen, dass Menge × EP, Summen und MwSt. centgenau stimmen */
+function compute(){
+  const f = factor();
+  const all = S.matches.filter(m => m.kind === 'price');
+  const order = [...all].sort((a, b) => a.page - b.page || a.base - b.base || a.x - b.x);
+  const sameRow = (a, b) => a.page === b.page && Math.abs(a.base - b.base) < 2.5;
+  const right = m => m.x + m.w;
+  const done = [];
+  for (const m of order){
+    m.nv = r2(m.value * f); m.rule = '';
+    if (!m.enabled){ m.nv = m.value; continue; }
+    const row = all.filter(o => o !== m && sameRow(o, m));
+    // 1) Gesamtpreis = Menge × Einzelpreis (Menge = nicht erhöhter Wert in derselben Zeile)
+    let hit = false;
+    for (const q of row.filter(o => !o.enabled && o.value > 0)){
+      for (const a of row.filter(o => o.enabled && done.includes(o) && o.x < m.x)){
+        if (near(q.value * a.value, m.value, 0.011 + q.value * 0.005) && q.value !== 1){ m.nv = r2(q.value * a.nv); m.rule = `= ${q.str} × EP`; hit = true; break; }
+      }
+      if (hit) break;
+    }
+    if (hit){ done.push(m); continue; }
+    // 2) MwSt. = Basis × Satz (Satz = Prozentwert in derselben Zeile)
+    const rate = row.find(o => !o.enabled && /%/.test(o.ctx.slice(o.ctx.indexOf(o.str) + o.str.length, o.ctx.indexOf(o.str) + o.str.length + 3)));
+    if (rate){
+      const base = [...done].reverse().find(o => o.page === m.page && near(o.value * rate.value / 100, m.value, 0.011));
+      if (base){ m.nv = r2(base.nv * rate.value / 100); m.rule = `= ${rate.str} %`; done.push(m); continue; }
+    }
+    // 3) Summe = Summe der direkt darüber stehenden Beträge derselben Spalte
+    const col = done.filter(o => o.page === m.page && Math.abs(right(o) - right(m)) < 3 && o.base < m.base - 1);
+    let sumO = 0, sumN = 0;
+    for (let i = col.length - 1; i >= 0; i--){
+      sumO += col[i].value; sumN += col[i].nv;
+      if (col.length - i >= 2 && near(sumO, m.value, 0.011 * (col.length - i))){ m.nv = r2(sumN); m.rule = `= Summe (${col.length - i})`; break; }
+      if (sumO > m.value + 1) break;
+    }
+    done.push(m);
+  }
+}
+function newText(m){
+  if (m.kind === 'rep') return m.repl;
+  return formatAmount(m.nv ?? r2(m.value * factor()), m.sep, $('#fmt').value);
+}
+
+/* ---------------- Zeichnen (Vorschau + Export) ---------------- */
+function paintEdits(ctx, pi, s){
+  for (const m of S.matches){
+    if (m.page !== pi || !m.enabled) continue;
+    const txt = newText(m);
+    const font = (m.bold ? 'bold ' : '') + (m.size * s) + 'px Helvetica, Arial, sans-serif';
+    ctx.font = font;
+    const nw = ctx.measureText(txt).width / s;
+    const pad = 0.6;
+    ctx.fillStyle = m.bg;
+    const cx = m.align === 'right' ? Math.min(m.x, m.x + m.w - nw) : m.x;
+    const cw = Math.max(m.w, nw);
+    ctx.fillRect((m.x - pad) * s, (m.y - pad) * s, (m.w + 2*pad) * s, (m.h + 2*pad) * s);
+    ctx.fillRect((cx - pad) * s, (m.y - pad) * s, (cw + 2*pad) * s, (m.h + 2*pad) * s);
+    ctx.fillStyle = m.fg; ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = m.align === 'right' ? 'right' : 'left';
+    ctx.fillText(txt, (m.align === 'right' ? m.x + m.w : m.x) * s, m.base * s);
+  }
+  ctx.textAlign = 'left';
+  for (const b of S.boxes){
+    if (b.page !== pi) continue;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(b.x * s, b.y * s, b.w * s, b.h * s);
+    if (b.type === 'logo' && S.logoImg){
+      const im = S.logoImg, r = Math.min(b.w / im.naturalWidth, b.h / im.naturalHeight);
+      const w = im.naturalWidth * r, h = im.naturalHeight * r;
+      const x = b.align === 'right' ? b.x + b.w - w : b.align === 'center' ? b.x + (b.w - w) / 2 : b.x;
+      ctx.drawImage(im, x * s, (b.y + (b.h - h) / 2) * s, w * s, h * s);
+    } else if (b.type === 'customer' || b.type === 'text'){
+      const txt = b.type === 'customer' ? $('#cust').value : (b.text || '');
+      const lines = txt.split('\n');
+      const lh = b.size * 1.25;
+      ctx.fillStyle = '#000';
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = b.align || 'left';
+      const ax = b.align === 'right' ? b.x + b.w : b.align === 'center' ? b.x + b.w / 2 : b.x;
+      lines.forEach((l, i) => {
+        ctx.font = ((b.bold && i === 0) ? 'bold ' : '') + (b.size * s) + 'px Helvetica, Arial, sans-serif';
+        ctx.fillText(l, ax * s, (b.y + b.size * 0.95 + i * lh) * s);
+      });
+      ctx.textAlign = 'left';
+    }
+  }
+}
+
+function refreshPage(pi){
+  const pg = S.pages[pi]; if (!pg) return;
+  const ctx = pg.cv.getContext('2d');
+  ctx.drawImage(pg.base, 0, 0);
+  if ($('#showAfter').checked) paintEdits(ctx, pi, pg.baseScale);
+  drawOverlay(pi);
+}
+let rafId = 0;
+function refreshAll(){ cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => S.pages.forEach((_, i) => refreshPage(i))); }
+
+/* ---------------- Overlay ---------------- */
+const pct = (v, t) => (v / t * 100) + '%';
+function place(el, pg, x, y, w, h){ el.style.left = pct(x, pg.w); el.style.top = pct(y, pg.h); el.style.width = pct(w, pg.w); el.style.height = pct(h, pg.h); }
+const TYPE_LABEL = { logo: 'Logo', customer: 'Kunde', text: 'Freitext', cover: 'Abdecken' };
+
+function drawOverlay(pi){
+  const pg = S.pages[pi], ov = pg.ov;
+  ov.innerHTML = '';
+  ov.classList.toggle('hide-m', !$('#showM').checked);
+  for (const m of S.matches){
+    if (m.page !== pi) continue;
+    const d = document.createElement('div');
+    d.className = 'm' + (m.kind === 'rep' ? ' rep' : '') + (m.enabled ? '' : ' off');
+    d.title = m.kind === 'rep' ? `„${m.str}“ → „${m.repl}“` : `${m.str} → ${newText(m)}  (Klick: an/aus)`;
+    place(d, pg, m.x - 1, m.y - 1, m.w + 2, m.h + 2);
+    d.addEventListener('click', e => { e.stopPropagation(); m.enabled = !m.enabled; renderList(); refreshPage(pi); });
+    ov.append(d);
+  }
+  for (const b of S.boxes){
+    if (b.page !== pi) continue;
+    const d = document.createElement('div');
+    d.className = 'bx' + (S.selBox === b ? ' sel' : '');
+    place(d, pg, b.x, b.y, b.w, b.h);
+    d.innerHTML = `<span class="tag">${TYPE_LABEL[b.type]}</span><span class="h"></span>`;
+    d.addEventListener('pointerdown', e => startDrag(e, b, pi, e.target.classList.contains('h') ? 'resize' : 'move'));
+    ov.append(d);
+  }
+}
+
+function toPdf(pi, e){
+  const r = S.pages[pi].ov.getBoundingClientRect(), pg = S.pages[pi];
+  return { x: (e.clientX - r.left) / r.width * pg.w, y: (e.clientY - r.top) / r.height * pg.h };
+}
+
+function bindOverlay(pi){
+  const ov = S.pages[pi].ov;
+  ov.addEventListener('pointerdown', e => {
+    if (!S.tool){ if (e.target === ov){ S.selBox = null; renderProps(); refreshAll(); } return; }
+    e.preventDefault();
+    const p0 = toPdf(pi, e), g = document.createElement('div'); g.className = 'ghost'; ov.append(g);
+    ov.setPointerCapture(e.pointerId);
+    let p1 = p0;
+    const mv = ev => { p1 = toPdf(pi, ev); place(g, S.pages[pi], Math.min(p0.x,p1.x), Math.min(p0.y,p1.y), Math.abs(p1.x-p0.x), Math.abs(p1.y-p0.y)); };
+    const up = () => {
+      ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); g.remove();
+      let x = Math.min(p0.x,p1.x), y = Math.min(p0.y,p1.y), w = Math.abs(p1.x-p0.x), h = Math.abs(p1.y-p0.y);
+      if (w < 8 || h < 8){ w = S.tool === 'logo' ? 160 : 200; h = S.tool === 'logo' ? 60 : 60; }
+      const b = { id: S.nextId++, page: pi, type: S.tool, x, y, w, h, text: '', size: 10, align: 'left', bold: false };
+      S.boxes.push(b); S.selBox = b; setTool(null); renderProps(); refreshAll();
+    };
+    ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up);
+  });
+}
+
+function startDrag(e, b, pi, mode){
+  if (S.tool) return;
+  e.preventDefault(); e.stopPropagation();
+  S.selBox = b; renderProps();
+  const p0 = toPdf(pi, e), o = { ...b }, ov = S.pages[pi].ov;
+  ov.setPointerCapture(e.pointerId);
+  const mv = ev => {
+    const p = toPdf(pi, ev), dx = p.x - p0.x, dy = p.y - p0.y;
+    if (mode === 'move'){ b.x = o.x + dx; b.y = o.y + dy; } else { b.w = Math.max(5, o.w + dx); b.h = Math.max(5, o.h + dy); }
+    refreshPage(pi);
+  };
+  const up = () => { ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); refreshPage(pi); };
+  ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up);
+  refreshPage(pi);
+}
+
+function setTool(t){
+  S.tool = t;
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+  S.pages.forEach(p => p.ov.classList.toggle('draw', !!t));
+  $('#toolHint').textContent = t ? `Rechteck für „${TYPE_LABEL[t]}“ im Angebot aufziehen (Esc = abbrechen)` : '';
+}
+
+/* ---------------- Seitenleiste ---------------- */
+function renderList(){
+  compute();
+  const L = $('#mList'); L.innerHTML = '';
+  const prices = S.matches.filter(m => m.kind === 'price');
+  const on = prices.filter(m => m.enabled).length;
+  $('#mStat').innerHTML = S.pdf ? `<span class="badge">${on} von ${prices.length} Beträgen</span>` : '–';
+  for (const m of prices){
+    const r = document.createElement('label'); r.className = 'it'; r.style.margin = 0;
+    r.innerHTML = `<input type="checkbox" ${m.enabled ? 'checked' : ''}><span>${m.str}</span><span>→</span><span class="nv">${m.enabled ? newText(m) : m.str}</span>${m.rule ? `<span class="small" title="automatisch nachgerechnet">${m.rule}</span>` : ''}<span class="ctx">S.${m.page+1} · ${escapeHtml(m.ctx)}</span>`;
+    r.querySelector('input').addEventListener('change', e => { m.enabled = e.target.checked; renderList(); refreshPage(m.page); });
+    L.append(r);
+  }
+}
+function escapeHtml(s){ return s.replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+
+function renderReps(){
+  const R = $('#reps'); R.innerHTML = '';
+  S.reps.forEach((r, i) => {
+    const d = document.createElement('div'); d.className = 'rep';
+    d.innerHTML = `<input type="text" placeholder="suchen" value="${escapeHtml(r.find)}"><input type="text" placeholder="ersetzen durch" value="${escapeHtml(r.repl)}"><button title="entfernen">✕</button>`;
+    const [f, t] = d.querySelectorAll('input');
+    f.addEventListener('change', () => { r.find = f.value; saveReps(); detect(); });
+    t.addEventListener('input', () => { r.repl = t.value; S.matches.forEach(m => { if (m.kind === 'rep' && m.str === r.find) m.repl = r.repl; }); saveReps(); refreshAll(); });
+    d.querySelector('button').addEventListener('click', () => { S.reps.splice(i, 1); if (!S.reps.length) S.reps.push({ find:'', repl:'' }); saveReps(); renderReps(); detect(); });
+    R.append(d);
+  });
+}
+function saveReps(){ store.set('fag.reps', S.reps); }
+
+function renderProps(){
+  const P = $('#boxProps'), b = S.selBox;
+  if (!b){ P.innerHTML = ''; return; }
+  let html = `<div class="small" style="margin-bottom:4px"><b>${TYPE_LABEL[b.type]}</b> auf Seite ${b.page + 1}</div>`;
+  if (b.type === 'text') html += `<label>Text</label><textarea id="bpText">${escapeHtml(b.text)}</textarea>`;
+  if (b.type === 'customer') html += `<div class="small">Inhalt kommt aus „Kundenadresse“ (Abschnitt 3).</div>`;
+  if (b.type === 'text' || b.type === 'customer') html += `<div class="row"><div><label>Schriftgröße (pt)</label><input type="number" id="bpSize" value="${b.size}" step="0.5" min="4"></div>
+     <div><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="bpBold" ${b.bold?'checked':''}> 1. Zeile fett</label></div></div>`;
+  if (b.type !== 'cover') html += `<label>Ausrichtung</label><select id="bpAlign">
+     <option value="left">links</option><option value="center">mittig</option><option value="right">rechts</option></select>`;
+  html += `<div class="row" style="margin-top:8px"><button id="bpCopy">Auf alle Seiten kopieren</button><button id="bpDel">Feld löschen</button></div>`;
+  P.innerHTML = html;
+  const on = (id, ev, fn) => { const el = P.querySelector(id); if (el) el.addEventListener(ev, fn); };
+  if (P.querySelector('#bpAlign')) P.querySelector('#bpAlign').value = b.align;
+  on('#bpText', 'input', e => { b.text = e.target.value; refreshPage(b.page); });
+  on('#bpSize', 'input', e => { b.size = parseFloat(e.target.value) || 10; refreshPage(b.page); });
+  on('#bpBold', 'change', e => { b.bold = e.target.checked; refreshPage(b.page); });
+  on('#bpAlign', 'change', e => { b.align = e.target.value; refreshPage(b.page); });
+  on('#bpDel', 'click', () => { S.boxes = S.boxes.filter(x => x !== b); S.selBox = null; renderProps(); refreshAll(); });
+  on('#bpCopy', 'click', () => {
+    for (let i = 0; i < S.pages.length; i++){
+      if (i === b.page || S.boxes.some(x => x.page === i && x.type === b.type && Math.abs(x.x-b.x) < 1 && Math.abs(x.y-b.y) < 1)) continue;
+      S.boxes.push({ ...b, id: S.nextId++, page: i });
+    }
+    refreshAll();
+  });
+}
+
+/* ---------------- Logo ---------------- */
+function setLogo(dataUrl){
+  S.logo = dataUrl;
+  const p = $('#logoPrev');
+  if (!dataUrl){ S.logoImg = null; p.hidden = true; store.set('fag.logo', null); refreshAll(); return; }
+  const im = new Image();
+  im.onload = () => { S.logoImg = im; refreshAll(); };
+  im.src = dataUrl; p.src = dataUrl; p.hidden = false;
+  if (!store.set('fag.logo', dataUrl)) $('#expStat').textContent = 'Hinweis: Logo zu groß zum dauerhaften Speichern – bitte beim nächsten Mal neu wählen.';
+}
+
+/* ---------------- Vorlagen ---------------- */
+function templates(){ return store.get('fag.templates', {}); }
+function renderTpls(sel){
+  const t = templates(), s = $('#tplSel');
+  const names = Object.keys(t).sort((a, b) => a.localeCompare(b));
+  s.innerHTML = names.length ? names.map(n => `<option>${escapeHtml(n)}</option>`).join('') : '<option value="">(noch keine Vorlage)</option>';
+  if (sel) s.value = sel;
+}
+function currentTpl(){
+  return { pct: $('#pct').value, fmt: $('#fmt').value, reps: S.reps,
+    boxes: S.boxes.map(({ page, type, x, y, w, h, text, size, align, bold }) => ({ page, type, x, y, w, h, text, size, align, bold })) };
+}
+function applyTpl(t){
+  $('#pct').value = t.pct ?? $('#pct').value; $('#fmt').value = t.fmt || 'de';
+  S.reps = (t.reps && t.reps.length) ? JSON.parse(JSON.stringify(t.reps)) : [{ find:'', repl:'' }]; saveReps(); renderReps();
+  S.boxes = (t.boxes || []).filter(b => !S.pdf || b.page < S.pdf.numPages).map(b => ({ ...b, id: S.nextId++ }));
+  S.selBox = null; renderProps(); detect(); refreshAll();
+}
+
+/* ---------------- Export ---------------- */
+function suggestName(){
+  const first = ($('#cust').value.split('\n')[0] || '').trim();
+  const base = first ? 'Angebot ' + first : 'Angebot ' + S.fileName.replace(/\.pdf$/i, '');
+  return base.replace(/[\\/:*?"<>|]+/g, '').trim() + '.pdf';
+}
+async function exportPdf(){
+  const btn = $('#exportBtn'); btn.disabled = true;
+  try {
+    const out = await PDFLib.PDFDocument.create();
+    const DPI_SCALE = 3; // ca. 216 dpi
+    for (let i = 0; i < S.pages.length; i++){
+      $('#expStat').textContent = `Seite ${i + 1} von ${S.pages.length} …`;
+      const pg = S.pages[i];
+      const c = await renderBase(pg.page, DPI_SCALE);
+      // Farben wurden bei Vorschau-Auflösung gemessen – Positionen sind in PDF-Punkten, also unabhängig
+      paintEdits(c.getContext('2d'), i, DPI_SCALE);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+      const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+      const p = out.addPage([pg.w, pg.h]);
+      p.drawImage(img, { x: 0, y: 0, width: pg.w, height: pg.h });
+    }
+    out.setTitle(($('#outName').value || 'Angebot').replace(/\.pdf$/i, ''));
+    out.setProducer(''); out.setCreator('');
+    const bytes = await out.save();
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const a = document.createElement('a'); a.href = url;
+    let n = ($('#outName').value || suggestName()).trim(); if (!/\.pdf$/i.test(n)) n += '.pdf';
+    a.download = n; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $('#expStat').textContent = `Fertig: ${n} (${(bytes.length / 1024 / 1024).toFixed(1)} MB)`;
+  } catch (e){
+    console.error(e); $('#expStat').textContent = 'Fehler beim Erstellen: ' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+/* ---------------- Ereignisse ---------------- */
+const drop = $('#drop');
+drop.addEventListener('click', () => $('#pdfIn').click());
+$('#pdfIn').addEventListener('change', e => e.target.files[0] && loadPdf(e.target.files[0]).catch(err => alert('PDF konnte nicht geöffnet werden: ' + err.message)));
+['dragover','dragenter'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hover'); }));
+['dragleave','drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hover'); }));
+document.addEventListener('drop', e => { const f = [...e.dataTransfer.files].find(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)); if (f) loadPdf(f).catch(err => alert('PDF konnte nicht geöffnet werden: ' + err.message)); });
+
+$('#pct').addEventListener('input', () => { renderList(); refreshAll(); store.set('fag.pct', $('#pct').value); });
+$('#fmt').addEventListener('change', detect);
+$('#allOn').addEventListener('click', () => { S.matches.forEach(m => { if (m.kind === 'price') m.enabled = true; }); renderList(); refreshAll(); });
+$('#allOff').addEventListener('click', () => { S.matches.forEach(m => { if (m.kind === 'price') m.enabled = false; }); renderList(); refreshAll(); });
+$('#cust').addEventListener('input', () => { refreshAll(); store.set('fag.cust', $('#cust').value); if (!outEdited && S.pdf) $('#outName').value = suggestName(); });
+let outEdited = false;
+$('#outName').addEventListener('input', () => { outEdited = !!$('#outName').value; });
+$('#addRep').addEventListener('click', () => { S.reps.push({ find:'', repl:'' }); saveReps(); renderReps(); });
+$('#logoBtn').addEventListener('click', () => $('#logoIn').click());
+$('#logoDel').addEventListener('click', () => setLogo(null));
+$('#logoIn').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => setLogo(r.result); r.readAsDataURL(f); });
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
+  if (!S.pdf){ alert('Bitte zuerst ein Lieferantenangebot (PDF) laden.'); return; }
+  setTool(S.tool === b.dataset.tool ? null : b.dataset.tool);
+}));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') setTool(null);
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.selBox && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
+    S.boxes = S.boxes.filter(x => x !== S.selBox); S.selBox = null; renderProps(); refreshAll();
+  }
+});
+$('#showM').addEventListener('change', refreshAll);
+$('#showAfter').addEventListener('change', refreshAll);
+$('#exportBtn').addEventListener('click', exportPdf);
+
+$('#tplSave').addEventListener('click', () => {
+  const n = $('#tplName').value.trim() || $('#tplSel').value;
+  if (!n){ alert('Bitte einen Namen für die Vorlage eingeben.'); return; }
+  const t = templates(); t[n] = currentTpl();
+  if (store.set('fag.templates', t)){ renderTpls(n); $('#tplName').value = ''; $('#expStat').textContent = `Vorlage „${n}“ gespeichert.`; }
+  else alert('Speichern im Browser nicht möglich – bitte „Export“ nutzen.');
+});
+$('#tplLoad').addEventListener('click', () => { const t = templates()[$('#tplSel').value]; if (t) applyTpl(t); });
+$('#tplDel').addEventListener('click', () => {
+  const n = $('#tplSel').value; if (!n || !confirm(`Vorlage „${n}“ löschen?`)) return;
+  const t = templates(); delete t[n]; store.set('fag.templates', t); renderTpls();
+});
+$('#tplExp').addEventListener('click', () => {
+  const data = { templates: templates(), logo: S.logo };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  a.download = 'angebot-vorlagen.json'; a.click();
+});
+$('#tplImp').addEventListener('click', () => $('#tplIn').click());
+$('#tplIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const t = { ...templates(), ...(d.templates || {}) }; store.set('fag.templates', t); renderTpls();
+    if (d.logo && !S.logo) setLogo(d.logo);
+    $('#expStat').textContent = `${Object.keys(d.templates || {}).length} Vorlage(n) importiert.`;
+  } catch (err){ alert('Datei konnte nicht gelesen werden.'); }
+});
+
+/* ---------------- Start ---------------- */
+$('#pct').value = store.get('fag.pct', '25');
+$('#cust').value = store.get('fag.cust', '');
+renderReps(); renderTpls(); renderList();
+if (S.logo) setLogo(S.logo);
+</script>
+</body>
+</html>
